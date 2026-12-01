@@ -47,7 +47,7 @@ from Algorithms.HeteroGen.ArchTupleStateOrdering import ArchTupleStateOrdering
 from Algorithms.HeteroGen.ClassHHDirArchitecture import HHDirArchitecture
 from Algorithms.ProtoAlgoNetworkx.ProtoNetworkxBase import ProtoNetworkxBase
 from Algorithms.Synapse.Labeling import FORWARD, READ_ACCESSES, REQUEST, ProtocolLabels
-from Algorithms.Synapse.Labels import Data, Label, LabelPattern, Op
+from Algorithms.Synapse.Labels import Coh, Data, Label, LabelPattern, Op
 from Algorithms.Synapse.Policy import Policy, Rule
 from DataObjects.Architecture.ClassFlatArchitecture import FlatArchitecture
 from DataObjects.ClassLevel import Level
@@ -979,13 +979,17 @@ class SynapseClientArchitecture():
                         updated.append(tree)
                         continue
 
-                    rule = self.policy.match_rule(self.labels.state_labels[state], request_label)
+                    # Local rules rewrite a parent protocol and do not apply to core accesses.
+                    rule = next((candidate for candidate in self.policy.rules
+                                 if not candidate.local and
+                                 candidate.matches(self.labels.state_labels[state], request_label)), None)
                     if rule is None: 
                         self.warnings.append(f"No policy rule for {roots[0].guard} from {state} = {self.labels.state_labels[state]}")
                         updated.append(tree)
                         continue
 
                     traces = self.client.get_trans_traces(tree, state, self.client.stable_states)
+                    nco_read = request_label.op == Op.RD and request_label.coh == Coh.NCO
                     processed = []
                     for trace in traces:
                         final = trace[-1].final_state
@@ -994,7 +998,8 @@ class SynapseClientArchitecture():
                             # I am leaving this here for now, but it should be removed once we are confident that this is not a problem anymore.
                             Debug.pwarning(f"Encountered the non-stable state {final} when processing {roots[0].guard}. THIS IS A BUG.")
                             continue
-                        if rule.final.matches(self.labels.state_labels[final]):
+                        final_label = self.labels.state_labels[final]
+                        if rule.final.matches(final_label) or (nco_read and final_label.op == Op.NONE):
                             processed.append(append_action(trace, rule.action))
                             continue
                         completed = self._complete_to_policy(trace, rule.final)
@@ -1025,7 +1030,13 @@ class SynapseClientArchitecture():
         access = str(roots[0].guard)
         op = self.labels.access_op(access)
         data = Data.DIRTY if op == Op.WR else Data.NP
-        return Label("M", op, data)
+        request_labels = [self.labels.label(message)
+                          for root in self.client.get_transitions_by_start_state(tree, state)
+                          for message in root.out_msg
+                          if REQUEST in self.labels.msg_roles.get(str(message), set())]
+        coh = Coh.NCO if request_labels and all(label is not None and label.coh == Coh.NCO
+                                                for label in request_labels) else Coh.CO
+        return Label("M", op, data, coh)
 
     def _complete_to_policy(self, trace: List[Transition_v2],
                             final: LabelPattern) -> Optional[List[Transition_v2]]:
