@@ -120,7 +120,7 @@ class Policy:
 
     def __str__(self):
         extra = [f"Data( {self.data} )"] if self.data is not None else []
-        return f"Policy {self.name} {{\n" + "".join(f"    {rule};\n" for rule in self.rules + self.downgrades) \
+        return f"Policy {self.name} {{\n" + "".join(f"    {rule};\n" for rule in self.rules) \
             + "".join(f"    {line};\n" for line in extra) + "}"
 
     @staticmethod 
