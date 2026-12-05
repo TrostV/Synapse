@@ -57,7 +57,8 @@ class Rule:
     final: LabelPattern
     text: str = ""
     local: bool = False     # Local( ... ): reached without the parent
-    action: Optional[List[CommonTree]] = None # action = {...} : Block that is executed after a rule is matched.
+    post_action: Optional[List[CommonTree]] = None # post = {...} : Block executed at the end of the transaction.
+    pre_action:  Optional[List[CommonTree]] = None # pre = {...}  : Block executed at the beginning of the transaction.
 
     def __post_init__(self):
         if (self.start.kind, self.msg.kind, self.final.kind) != ("S", "M", "S"):
@@ -79,17 +80,20 @@ class Rule:
 
         children = rule_tree.getChildren()
         start_tree, msg_tree, final_tree = children[0], children[1], children[2]
-        action_tree = children[3] if len(children) > 3 else None
+        action_trees = {child.type: child for child in children[3:]}
+        post_action_tree = action_trees.get(ProtoCCParser.POLICY_POST_ACTION_)
+        pre_action_tree = action_trees.get(ProtoCCParser.POLICY_PRE_ACTION_)
 
         start = LabelPattern.parse(start_tree)
         msg   = LabelPattern.parse(msg_tree)
         final = LabelPattern.parse(final_tree)
-        action = action_tree.getChildren() if action_tree is not None else None
+        post_action = (post_action_tree.getChildren() or []) if post_action_tree is not None else None
+        pre_action = (pre_action_tree.getChildren() or []) if pre_action_tree is not None else None
 
         if start is None or msg is None or final is None: 
             raise ValueError(f"Failed to parse rule {rule_tree.toStringTree()}")
 
-        return Rule(start, msg, final, f"Rule({start}, {msg}, {final})", local, action)
+        return Rule(start, msg, final, f"Rule({start}, {msg}, {final})", local, post_action, pre_action)
 
 class Policy:
     def __init__(self, name: str, rules: List[Rule],

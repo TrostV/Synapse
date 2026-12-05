@@ -64,11 +64,15 @@ from Parser.ProtoCCcomTreeFct import toStringList
 from third_party.antlr3.tree import CommonTree
 
 
-def append_action(trace: List[Transition_v2], action: List[CommonTree] | None) -> List[Transition_v2]:
-    """Append the action of a rule to the last transition of a trace."""
+def apply_actions(trace: List[Transition_v2], pre_action: List[CommonTree] | None,
+                       action: List[CommonTree] | None) -> List[Transition_v2]:
+    """Apply pre/post-actions to the first transition and action to the last transition."""
+    if pre_action:
+        trace[0] = trace[0].deepcopy_trans()
+        trace[0].operations[1:1] = [copy_tree(operation) for operation in pre_action]
     if action:
         trace[-1] = trace[-1].deepcopy_trans()
-        trace[-1].operations.extend(action)
+        trace[-1].operations.extend(copy_tree(operation) for operation in action)
     return trace
 
 class SynthesisError(Exception):
@@ -320,7 +324,7 @@ class SynapseDirArchitecture(HHDirArchitecture):
                     if len(out) == 0:
                         Debug.pwarning(f"Trying to add a empty transition, likely a bug.")
                         continue
-                    transitions += append_action(out, rule.action)
+                    transitions += apply_actions(out, rule.pre_action, rule.post_action)
                     continue
 
             plan = self.client_process(client_state, guard, request, rule.final, candidates)
@@ -334,7 +338,7 @@ class SynapseDirArchitecture(HHDirArchitecture):
                 nested = self.nest_graphs(client_graph, chosen)
                 self._nest_races(nested, manager_state, client_state)
                 out = self.det_sort_state_graph(nested)
-                transitions += append_action(out, rule.action)
+                transitions += apply_actions(out, rule.pre_action, rule.post_action)
         return self._valid_generated_transitions(transitions)
 
     def _nest_races(self, nested: MultiDiGraph, manager_state: State_v2, client_state: State_v2):
@@ -1000,7 +1004,7 @@ class SynapseClientArchitecture():
                             continue
                         final_label = self.labels.state_labels[final]
                         if rule.final.matches(final_label) or (nco_read and final_label.op == Op.NONE):
-                            processed.append(append_action(trace, rule.action))
+                            processed.append(apply_actions(trace, rule.pre_action, rule.post_action))
                             continue
                         completed = self._complete_to_policy(trace, rule.final)
                         
@@ -1010,7 +1014,7 @@ class SynapseClientArchitecture():
                                 f"Incompatible first-level policy: {rule} requires {state} + {request_label}, "
                                 f"but the core transaction ends in {final} and has no matching eviction")
                         
-                        processed.append(append_action(completed, rule.action))
+                        processed.append(apply_actions(completed, rule.pre_action, rule.post_action))
 
                     processed_transitions = [transition for trace in processed for transition in trace]
                     result = self.client.gen_graph(processed_transitions)
