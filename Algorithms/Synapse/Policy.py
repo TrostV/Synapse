@@ -194,7 +194,7 @@ class Policy:
         name = "+".join(pol.name for pol in policies)
         rules = []
         data_rule: LabelPattern | None = None
-        for pol in policies:
+        for pol in reversed(policies):
             rules.extend(pol.rules)
             if pol.data is not None:
                 if data_rule is not None:
