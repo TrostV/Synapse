@@ -1,12 +1,19 @@
 // Two different write-through policies:
-// WT: the classical write-through: after a store write data back and move to an Invalid state
-// WT_V: a write-through that keeps the just written data in a Clean state
+// WT: the classical write-through: after a store write data back and move to an invalid state
+// WT_V: a write-through that keeps the just written data in a clean state
 Policy WT {
-  // Store miss and hit: fetch data and/or permission if needed
-  // Store data and immediately write it back, dropping both data and permission
-  Rule( S(_, _, _), M(Wr, Dirty, _), S(_, NP, _) );
+  // Child write-back will move this line to an invalid state i.e. write-back to memory/parent (Child PutM at any state)
+  // Note this also applies to a store at a L1.
+  Rule( S(_, _, _), M(Wr, Dirty, _), S(None, NP, _) );
+
+  // Acquire permission (Child GetM) - Needed for the intermittent state while a child acquires permission to write back (Child GetM)
+  Rule( S(_, _, _), M(Wr, None, _), S(RdWr, _, _) );
 }
 
 Policy WT_V {
-  Rule( S(_, _, _), M(Wr, Dirty, _), S(Rd, Clean, _) );
+  // Same as WT, but move to a clean state instead of invalidating 
+  Rule( S(_, _, _), M(Wr, Dirty, _), S(_, Clean, _) );
+
+  // See above
+  Rule( S(_, _, _), M(Wr, None, _), S(RdWr, _, _) );
 }
