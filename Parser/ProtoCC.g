@@ -345,7 +345,7 @@ policy_data
 	| '_'                                        -> ^(POLICY_DATA_ '_')
 	;
 
-policy_coh_type: 'coh' | 'nco';
+policy_coh_type: 'co' | 'nco';
 policy_coh
   : (policy_coh_type ('|' policy_coh_type)*) -> ^(POLICY_COH_ policy_coh_type+)
 	| '_'                                      -> ^(POLICY_COH_ '_')

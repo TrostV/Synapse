@@ -1,4 +1,4 @@
-# $ANTLR 3.5.3 ProtoCC.g 2026-12-05 14:51:33
+# $ANTLR 3.5.3 ProtoCC.g 2026-12-08 12:27:48
 
 import sys
 from antlr3 import *
@@ -216,7 +216,7 @@ tokenNames = [
     "WS", "'!='", "'&'", "'<'", "'<='", "'=='", "'>'", "'>='", "'Bcast'", 
     "'Clean'", "'Dirty'", "'Event'", "'Local'", "'Mcast'", "'NP'", "'None'", 
     "'Ordered'", "'P'", "'Policy'", "'Rd'", "'RdWr'", "'Rule'", "'Send'", 
-    "'Unordered'", "'Wr'", "'_'", "'add'", "'bcast'", "'clear'", "'coh'", 
+    "'Unordered'", "'Wr'", "'_'", "'add'", "'bcast'", "'clear'", "'co'", 
     "'contains'", "'count'", "'del'", "'mcast'", "'nco'", "'post'", "'pre'", 
     "'send'", "'smallest'", "'|'"
 ]
@@ -10296,7 +10296,7 @@ class ProtoCCParser(Parser):
 
 
     # $ANTLR start "policy_coh_type"
-    # ProtoCC.g:348:1: policy_coh_type : ( 'coh' | 'nco' );
+    # ProtoCC.g:348:1: policy_coh_type : ( 'co' | 'nco' );
     def policy_coh_type(self, ):
         retval = self.policy_coh_type_return()
         retval.start = self.input.LT(1)
@@ -10310,7 +10310,7 @@ class ProtoCCParser(Parser):
 
         try:
             try:
-                # ProtoCC.g:348:16: ( 'coh' | 'nco' )
+                # ProtoCC.g:348:16: ( 'co' | 'nco' )
                 # ProtoCC.g:
                 pass 
                 root_0 = self._adaptor.nil()
