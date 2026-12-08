@@ -59,7 +59,7 @@ class Rule:
     local: bool = False     # Local( ... ): reached without the parent
     post_action: Optional[List[CommonTree]] = None # post = {...} : Block executed at the end of the transaction.
     pre_action:  Optional[List[CommonTree]] = None # pre = {...}  : Block executed at the beginning of the transaction.
-
+    action_text: str = "" # The text of the pre/post action blocks, for label printing.
     def __post_init__(self):
         if (self.start.kind, self.msg.kind, self.final.kind) != ("S", "M", "S"):
             raise ValueError(f"a rule must be Rule(S(..), M(..), S(..)): {self.text}")
@@ -68,10 +68,10 @@ class Rule:
         return self.start.matches(state) and self.msg.matches(msg)
     
     def __str__(self):
-        return f"{'Local' if self.local else 'Rule'}( {self.start}, {self.msg}, {self.final} )"
+        return f"{'Local' if self.local else 'Rule'}( {self.start}, {self.msg}, {self.final} {self.action_text})"
 
     @staticmethod
-    def parse(rule_tree) -> Rule | None: 
+    def parse(rule_tree, tokens: CommonTokenStream) -> Rule | None: 
         local = False
         if rule_tree.type == ProtoCCParser.LOCAL_RULE_:
             local = True
@@ -93,7 +93,11 @@ class Rule:
         if start is None or msg is None or final is None: 
             raise ValueError(f"Failed to parse rule {rule_tree.toStringTree()}")
 
-        return Rule(start, msg, final, f"Rule({start}, {msg}, {final})", local, post_action, pre_action)
+        # Assemble the action text for label printing
+        action_str  = tokens.toString(pre_action_tree.getTokenStartIndex() , pre_action_tree.getTokenStopIndex() ) if pre_action_tree  else ""
+        action_str += tokens.toString(post_action_tree.getTokenStartIndex(), post_action_tree.getTokenStopIndex()) if post_action_tree else ""
+        action_str = action_str.replace("\n", " ").replace("\r", " ").strip()
+        return Rule(start, msg, final, f"Rule({start}, {msg}, {final})", local, post_action, pre_action, action_str)
 
 class Policy:
     def __init__(self, name: str, rules: List[Rule],
@@ -135,7 +139,8 @@ class Policy:
             input = InputStream(f)
             input.name = str(path)
         lexer  = ProtoCCLexer.ProtoCCLexer(input)
-        parser = ProtoCCParser.ProtoCCParser(CommonTokenStream(lexer))
+        tokens = CommonTokenStream(lexer)
+        parser = ProtoCCParser.ProtoCCParser(tokens)
 
         
         file_tree = parser.document().tree
@@ -161,7 +166,7 @@ class Policy:
             for rule_tree in pol_tree.getChildren()[1:]:
                 match rule_tree.type:
                     case ProtoCCParser.RULE_:
-                        rule = Rule.parse(rule_tree)
+                        rule = Rule.parse(rule_tree, tokens)
                         if rule: 
                             rules.append(rule)
                     case ProtoCCParser.DATA_RULE_:
@@ -170,7 +175,7 @@ class Policy:
 
                         data_rule = LabelPattern.parse(rule_tree.getChild(0))
                     case ProtoCCParser.LOCAL_RULE_:
-                        l_rule = Rule.parse(rule_tree)
+                        l_rule = Rule.parse(rule_tree, tokens)
                         if l_rule:
                             rules.append(l_rule)
 
