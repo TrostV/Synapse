@@ -67,12 +67,16 @@ from third_party.antlr3.tree import CommonTree
 def apply_actions(trace: List[Transition_v2], pre_action: List[CommonTree] | None,
                        action: List[CommonTree] | None) -> List[Transition_v2]:
     """Apply pre/post-actions to the first transition and action to the last transition."""
+    # Actions may contain an magic 'msg' identifier. This must be replaced with the actual message that triggered the transition. 
+    # Else action would have to be specified for each message.
+    pre = [AuxStateHandler.cond_rename_operation(op, "msg", str(trace[0].guard)) for op in pre_action] if pre_action else None
+    post = [AuxStateHandler.cond_rename_operation(op, "msg", str(trace[-1].guard)) for op in action] if action else None
     if pre_action:
         trace[0] = trace[0].deepcopy_trans()
-        trace[0].operations[1:1] = [copy_tree(operation) for operation in pre_action]
+        trace[0].operations[1:1] = pre
     if action:
         trace[-1] = trace[-1].deepcopy_trans()
-        trace[-1].operations.extend(copy_tree(operation) for operation in action)
+        trace[-1].operations.extend(post)
     return trace
 
 class SynthesisError(Exception):
